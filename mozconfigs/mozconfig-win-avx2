@@ -67,6 +67,11 @@ ac_add_options --disable-bits-download
 #ac_add_options --disable-default-browser-agent
 if test -n "$changeset"; then
     export MOZ_SOURCE_CHANGESET="$changeset"
+elif test -z "$MOZ_SOURCE_CHANGESET"; then
+    MOZ_SOURCE_CHANGESET="$(git -C "$topsrcdir" rev-parse HEAD 2>/dev/null || true)"
+    if test -n "$MOZ_SOURCE_CHANGESET"; then
+        export MOZ_SOURCE_CHANGESET
+    fi
 fi
 mk_add_options MOZ_CRASHREPORTER=0
 mk_add_options MOZ_DATA_REPORTING=0
