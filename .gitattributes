@@ -1,8 +1,9 @@
 # Preserve exact byte-for-byte line endings in unified patches
 patches/*.patch -text
 
-# Enforce LF line endings for modernized scripts, mozconfigs, and docs
+# Enforce LF line endings for modernized scripts, mozconfigs, workflows, and docs
 .gitattributes text eol=lf
+.github/workflows/*.yml text eol=lf
 PORTING_PLAN.md text eol=lf
 version.sh text eol=lf
 setup.sh text eol=lf
