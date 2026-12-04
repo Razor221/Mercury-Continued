@@ -24,7 +24,6 @@ ac_add_options --disable-tests
 ac_add_options --enable-clang-plugin
 ac_add_options --enable-lto
 ac_add_options --enable-jemalloc
-ac_add_options --enable-wasm-avx
 #ac_add_options --enable-avx2
 ac_add_options --enable-optimize="-O3 -march=x86-64-v3"
 ac_add_options --enable-rust-simd
@@ -42,7 +41,6 @@ ac_add_options --enable-sandbox
 ac_add_options --enable-raw
 ac_add_options --enable-webrtc
 ac_add_options --enable-jxl
-ac_add_options --enable-av1
 ac_add_options --enable-eme=widevine
 
 # Add-ons
@@ -68,16 +66,17 @@ export MOZ_TELEMETRY_REPORTING=
 export MOZ_PACKAGE_JSSHELL=1
 
 # API Keys
-ac_add_options --with-google-location-service-api-keyfile=@TOPSRCDIR@/ga
-ac_add_options --with-google-safebrowsing-api-keyfile=@TOPSRCDIR@/ga
+if test -f "$topsrcdir/ga"; then
+    ac_add_options --with-google-location-service-api-keyfile=@TOPSRCDIR@/ga
+    ac_add_options --with-google-safebrowsing-api-keyfile=@TOPSRCDIR@/ga
+fi
 
 # Branding
 ac_add_options --with-app-name=mercury
 ac_add_options --with-app-basename=Mercury
 ac_add_options --with-branding=browser/branding/mercury
-ac_add_options --with-l10n-base=$PWD/browser/locales/en-US
+ac_add_options --with-l10n-base=@TOPSRCDIR@/browser/locales/en-US
 ac_add_options --with-distribution-id=com.alex313031.mercury
-#-app=/home/alex/bin/Mercury/application.ini
 
 # Make flags (set to number of CPU cores)
 mk_add_options MOZ_MAKE_FLAGS="-j16"
@@ -85,7 +84,9 @@ mk_add_options MOZ_MAKE_FLAGS="-j16"
 # Change to actual location of SDK
 ## https://github.com/bitcoin-core/apple-sdk-tools
 ## https://firefox-source-docs.mozilla.org/widget/cocoa/sdks.html
-ac_add_options --with-macos-sdk=/home/alex/temp/MacOSX.sdk
+if test -n "$MACOS_SDK_DIR"; then
+    ac_add_options --with-macos-sdk="$MACOS_SDK_DIR"
+fi
 
 # Autoclobber
 mk_add_options AUTOCLOBBER=1
@@ -93,13 +94,10 @@ export AUTOCLOBBER=1
 
 # Set -Copt-level=3
 export OPT_LEVEL="3"
-ac_add_options OPT_LEVEL="3"
 export RUSTC_OPT_LEVEL="3"
 ac_add_options RUSTC_OPT_LEVEL="3"
 
 # Enable PGO/LTO
-export MOZ_LTO=1
-ac_add_options MOZ_LTO=1
 #export MOZ_PGO=1
 #ac_add_options MOZ_PGO=1
 

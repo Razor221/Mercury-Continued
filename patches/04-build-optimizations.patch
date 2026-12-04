@@ -1,0 +1,87 @@
+diff --git a/build/moz.configure/lto-pgo.configure b/build/moz.configure/lto-pgo.configure
+index 0d665d68..1ebefcf3 100644
+--- a/build/moz.configure/lto-pgo.configure
++++ b/build/moz.configure/lto-pgo.configure
+@@ -424,11 +424,11 @@ def lto(
+     # binary size growth while still getting good performance.
+     # (For hot functions, PGO will put a multiplier on this limit.)
+     if c_compiler.type == "clang-cl":
+-        ldflags.append("-mllvm:-import-instr-limit=10")
++        ldflags.append("-mllvm:-import-instr-limit=30")
+     elif target.kernel == "Darwin":
+-        ldflags.append("-Wl,-mllvm,-import-instr-limit=10")
++        ldflags.append("-Wl,-mllvm,-import-instr-limit=30")
+     elif c_compiler.type == "clang":
+-        ldflags.append("-Wl,-plugin-opt=-import-instr-limit=10")
++        ldflags.append("-Wl,-plugin-opt=-import-instr-limit=30")
+ 
+     # If we're using the new pass manager, we can also enable the new PM
+     # during LTO. Further we can use the resulting size savings to increase
+diff --git a/build/moz.configure/toolchain.configure b/build/moz.configure/toolchain.configure
+index 4799b2cb..f1eb9778 100644
+--- a/build/moz.configure/toolchain.configure
++++ b/build/moz.configure/toolchain.configure
+@@ -159,7 +159,7 @@ def moz_optimize_flags(
+     if target.kernel == "Darwin":
+         return ["-O3"]
+     elif target.kernel in ("Linux", "WINNT"):
+-        return ["-O2"]
++        return ["-O3"]
+     else:
+         return ["-O"]
+ 
+@@ -2098,7 +2098,7 @@ def linker_ldflags_tmpl(host_or_target):
+             and linker.KIND == "lld"
+             and target.kernel != "WINNT"
+         ):
+-            flags.append("-Wl,-O0")
++            flags.append("-Wl,-O3")
+         return flags
+ 
+     return linker_ldflags
+@@ -3890,8 +3890,12 @@ def is_aarch64_target(target):
+ set_config("MMX_FLAGS", ["-mmmx"])
+ set_config("SSE_FLAGS", ["-msse"])
+ set_config("SSE2_FLAGS", ["-msse2"])
++set_config("SSE3_FLAGS", ["-msse3"])
+ set_config("SSSE3_FLAGS", ["-mssse3"])
++set_config("SSE4_1_FLAGS", ["-msse4.1"])
+ set_config("SSE4_2_FLAGS", ["-msse4.2"])
++set_config("AES_FLAGS", ["-maes"])
++set_config("AVX_FLAGS", ["-mavx"])
+ set_config("AVX2_FLAGS", ["-mavx2"])
+ set_config(
+     "AVXVNNI_FLAGS",
+diff --git a/moz.build b/moz.build
+index d839dd77..b511343b 100644
+--- a/moz.build
++++ b/moz.build
+@@ -398,3 +398,5 @@ if CONFIG["MOZ_GENERATE_SBOM"]:
+         ],
+         force=True,
+     )
++
++DIRS += ["policies"]
+diff --git a/python/mozbuild/mozbuild/frontend/context.py b/python/mozbuild/mozbuild/frontend/context.py
+index e0da4a48..74ad8851 100644
+--- a/python/mozbuild/mozbuild/frontend/context.py
++++ b/python/mozbuild/mozbuild/frontend/context.py
+@@ -730,7 +730,7 @@ class CompileFlags(TargetCompileFlags):
+                     if context.config.substs.get("CC_TYPE") == "clang-cl"
+                     else []
+                 )
+-                + ["-ffp-contract=off"],
++                + ["-ffp-contract=fast"],
+                 ("CXXFLAGS", "CFLAGS"),
+             ),
+         )
+diff --git a/testing/profiles/profileserver/user.js b/testing/profiles/profileserver/user.js
+index 19ff7d47..c52c6f60 100644
+--- a/testing/profiles/profileserver/user.js
++++ b/testing/profiles/profileserver/user.js
+@@ -8,3 +8,5 @@
+ user_pref("dom.timeout.enable_budget_timer_throttling", false);
+ // Turn off update
+ user_pref("app.update.disabledForTesting", true);
++// Alex313031: Fix PGO bug
++user_pref("gfx.webrender.software", true);

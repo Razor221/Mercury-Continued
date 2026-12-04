@@ -1,0 +1,289 @@
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+index aa072133..e4d434d3 100644
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -73,8 +73,8 @@ pref("extensions.webextensions.remote", true);
+ pref("extensions.webextensions.pageActionIconDarkModeFilter.enabled", false);
+ 
+ // Require signed add-ons by default
+-pref("extensions.langpacks.signatures.required", true);
+-pref("xpinstall.signatures.required", true);
++pref("extensions.langpacks.signatures.required", false);
++pref("xpinstall.signatures.required", false);
+ 
+ // Enable data collection permissions.
+ pref("extensions.dataCollectionPermissions.enabled", true);
+@@ -153,8 +153,38 @@ pref("app.update.notifyDuringDownload", false);
+ // should no longer be used directly. Instead, getAppUpdateAutoEnabled and
+ // getAppUpdateAutoEnabled from UpdateUtils.sys.mjs should be used.
+ #ifndef XP_WIN
+-  pref("app.update.auto", true);
+-#endif
++  pref("app.update.auto", false);
++#endif
++
++// MERCURY PRIVACY, TELEMETRY & NETWORK DEFAULTS
++// Enable Do Not Track and Global Privacy Control by default.
++pref("privacy.donottrackheader.enabled", true);
++pref("privacy.globalprivacycontrol.enabled", true);
++// Disable telemetry, attribution, and data reporting uploads.
++pref("datareporting.healthreport.uploadEnabled", false);
++pref("datareporting.usage.uploadEnabled", false);
++pref("browser.attribution.enabled", false);
++pref("browser.search.serpEventTelemetry.enabled", false);
++pref("browser.urlbar.searchEngagementTelemetry.enabled", false);
++// Disable Auto Update.
++pref("app.update.auto", false);
++// Make sure sites expecting Firefox UA token still work.
++pref("general.useragent.compatMode.firefox", true);
++// Betterfox Fastfox network and speculative-connection defaults.
++pref("network.buffer.cache.size", 262144);
++pref("network.buffer.cache.count", 128);
++pref("network.http.max-connections", 1800);
++pref("network.http.max-persistent-connections-per-server", 10);
++pref("network.http.max-urgent-start-excessive-connections-per-host", 5);
++pref("network.websocket.max-connections", 400);
++pref("network.http.pacing.requests.enabled", false);
++pref("network.dnsCacheEntries", 10000);
++pref("network.dnsCacheExpiration", 86400);
++pref("network.ssl_tokens_cache_capacity", 20480);
++pref("network.http.speculative-parallel-limit", 0);
++pref("network.dns.disablePrefetch", true);
++pref("network.prefetch-next", false);
++// END MERCURY PRIVACY, TELEMETRY & NETWORK DEFAULTS
+ 
+ // If set to true, the Update Service will apply updates in the background
+ // when it finishes downloading them.
+@@ -842,7 +872,7 @@ pref("browser.urlbar.yelp.serviceResultDistinction", false);
+ 
+ // If `browser.urlbar.yelp.featureGate` is true, this controls whether
+ // Yelp suggestions are turned on.
+-pref("browser.urlbar.suggest.yelp", true);
++pref("browser.urlbar.suggest.yelp", false);
+ 
+ // Feature gate pref for Fakespot suggestions in the urlbar.
+ // TODO Bug 1982966: Remove this after all experiments and rollouts using it
+@@ -895,7 +925,7 @@ pref("browser.urlbar.yelpRealtime.featureGate", false);
+ 
+ // If `browser.urlbar.yelpRealtime.featureGate` is true, this controls whether
+ // Yelp realtime suggestions are turned on.
+-pref("browser.urlbar.suggest.yelpRealtime", true);
++pref("browser.urlbar.suggest.yelpRealtime", false);
+ 
+ // The minimum prefix length of a Yelp keyword the user must type to trigger
+ // the suggestion. 0 means the min length should be taken from Nimbus or remote
+@@ -996,7 +1026,7 @@ pref("browser.search.separatePrivateDefault.featureGate", false);
+ pref("browser.search.separatePrivateDefault.ui.banner.max", 0);
+ 
+ // Enables search SERP telemetry page categorization.
+-pref("browser.search.serpEventTelemetryCategorization.enabled", true);
++pref("browser.search.serpEventTelemetryCategorization.enabled", false);
+ 
+ // A count of Glean SERP categorization event metrics that have been recorded
+ // but not yet submitted in a ping. Needed to prevent sending a ping with only
+@@ -1820,20 +1850,20 @@ pref("services.sync.prefs.sync.browser.contentblocking.features.strict", true);
+ pref("services.sync.prefs.sync.browser.crashReports.unsubmittedCheck.autoSubmit2", true);
+ pref("services.sync.prefs.sync.browser.ctrlTab.sortByRecentlyUsed", true);
+ pref("services.sync.prefs.sync.browser.download.useDownloadDir", true);
+-pref("services.sync.prefs.sync.browser.firefox-view.feature-tour", true);
++pref("services.sync.prefs.sync.browser.firefox-view.feature-tour", false);
+ pref("services.sync.prefs.sync.browser.formfill.enable", true);
+ pref("services.sync.prefs.sync.browser.link.open_newwindow", true);
+ pref("services.sync.prefs.sync.browser.menu.showViewImageInfo", true);
+ pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", true);
+ pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", true);
+ pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.showSearch", true);
+-pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.showSponsored", true);
+-pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.showSponsoredTopSites", true);
++pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.showSponsored", false);
++pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+ pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.feeds.topsites", true);
+ pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.topSitesRows", true);
+-pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.feeds.section.topstories", true);
+-pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.section.topstories.rows", true);
+-pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.feeds.section.highlights", true);
++pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.feeds.section.topstories", false);
++pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.section.topstories.rows", false);
++pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.feeds.section.highlights", false);
+ // Some linux distributions disable all highlights by default.
+ pref("services.sync.prefs.sync-seen.browser.newtabpage.activity-stream.section.highlights", false);
+ pref("services.sync.prefs.sync.browser.newtabpage.activity-stream.section.highlights.includeVisited", true);
+@@ -1962,7 +1992,7 @@ pref("browser.topsites.component.enabled", false);
+ 
+ pref("browser.topsites.useRemoteSetting", true);
+ // Fetch sponsored Top Sites from Mozilla Tiles Service (Contile)
+-pref("browser.topsites.contile.enabled", true);
++pref("browser.topsites.contile.enabled", false);
+ pref("browser.topsites.contile.endpoint", "https://contile.services.mozilla.com/v1/tiles");
+ 
+ // Activates preloading of the new tab url.
+@@ -1987,7 +2017,7 @@ pref("termsofuse.minimumVersion", 4);
+ // Should we bypass the TOU modal notification completely, currently only true
+ // for local/non-official builds
+ #ifdef MOZILLA_OFFICIAL
+-  pref("termsofuse.bypassNotification", false);
++  pref("termsofuse.bypassNotification", true);
+ #else
+   pref("termsofuse.bypassNotification", true);
+ #endif
+@@ -2007,8 +2037,8 @@ pref("browser.newtabpage.activity-stream.mobileDownloadModal.variant-b", false);
+ pref("browser.newtabpage.activity-stream.mobileDownloadModal.variant-c", false);
+ 
+ // Mozilla Ad Routing Service (MARS) unified ads service
+-pref("browser.newtabpage.activity-stream.unifiedAds.tiles.enabled", true);
+-pref("browser.newtabpage.activity-stream.unifiedAds.spocs.enabled", true);
++pref("browser.newtabpage.activity-stream.unifiedAds.tiles.enabled", false);
++pref("browser.newtabpage.activity-stream.unifiedAds.spocs.enabled", false);
+ pref("browser.newtabpage.activity-stream.unifiedAds.endpoint", "https://ads.mozilla.org/");
+ pref("browser.newtabpage.activity-stream.unifiedAds.adsFeed.enabled", false);
+ pref("browser.newtabpage.activity-stream.unifiedAds.ohttp.enabled", true);
+@@ -2065,7 +2095,7 @@ pref("browser.newtabpage.activity-stream.widgets.system.crossword.locale-config"
+ pref("browser.newtabpage.activity-stream.widgets.system.crossword.region-block", "PL");
+ 
+ // Promo card visibility
+-pref("browser.newtabpage.activity-stream.discoverystream.promoCard.visible", true);
++pref("browser.newtabpage.activity-stream.discoverystream.promoCard.visible", false);
+ 
+ // Preference to enable wallpaper selection in the Customize Menu of new tab page
+ pref("browser.newtabpage.activity-stream.newtabWallpapers.enabled", true);
+@@ -2120,7 +2150,7 @@ pref("messaging-system.askForFeedback", true);
+ pref("browser.newtabpage.activity-stream.asrouter.useRemoteL10n", true);
+ 
+ // These prefs control if Discovery Stream is enabled.
+-pref("browser.newtabpage.activity-stream.discoverystream.enabled", true);
++pref("browser.newtabpage.activity-stream.discoverystream.enabled", false);
+ pref("browser.newtabpage.activity-stream.discoverystream.hardcoded-basic-layout", false);
+ pref("browser.newtabpage.activity-stream.discoverystream.hybridLayout.enabled", false);
+ pref("browser.newtabpage.activity-stream.discoverystream.hideCardBackground.enabled", false);
+@@ -2133,7 +2163,7 @@ pref("browser.newtabpage.activity-stream.discoverystream.compactImages.enabled",
+ pref("browser.newtabpage.activity-stream.discoverystream.imageGradient.enabled", false);
+ pref("browser.newtabpage.activity-stream.discoverystream.titleLines", 3);
+ pref("browser.newtabpage.activity-stream.discoverystream.descLines", 3);
+-pref("browser.newtabpage.activity-stream.discoverystream.readTime.enabled", true);
++pref("browser.newtabpage.activity-stream.discoverystream.readTime.enabled", false);
+ pref("browser.newtabpage.activity-stream.discoverystream.newSponsoredLabel.enabled", false);
+ pref("browser.newtabpage.activity-stream.discoverystream.spoc-positions", "2,4,8,13,17,20");
+ 
+@@ -2162,7 +2192,7 @@ pref("browser.newtabpage.activity-stream.discoverystream.ctaButtonSponsors", "")
+ pref("browser.newtabpage.activity-stream.discoverystream.ctaButtonVariant", "");
+ 
+ // Pref enabling content reporting
+-pref("browser.newtabpage.activity-stream.discoverystream.reportAds.enabled", true);
++pref("browser.newtabpage.activity-stream.discoverystream.reportAds.enabled", false);
+ 
+ // List of regions that do not get stories, regardless of stories-region-locale-config.
+ pref("browser.newtabpage.activity-stream.discoverystream.region-stories-block", "");
+@@ -2181,14 +2211,14 @@ pref("browser.newtabpage.activity-stream.discoverystream.sections.locale-content
+ // List of regions that get section layout by default
+ pref("browser.newtabpage.activity-stream.discoverystream.sections.region-content-config", "US,GB,CA,IE,IN,DE,AT,CH,BE,FR,IT,ES,PL");
+ 
+-pref("browser.newtabpage.activity-stream.discoverystream.sections.cards.enabled", true);
++pref("browser.newtabpage.activity-stream.discoverystream.sections.cards.enabled", false);
+ 
+ // List of regions that use inferred personalization.
+ pref("browser.newtabpage.activity-stream.discoverystream.sections.personalization.inferred.region-config", "");
+ // List of locales that use inferred personalization.
+ pref("browser.newtabpage.activity-stream.discoverystream.sections.personalization.inferred.locale-config", "en-US,en-GB,en-CA");
+ 
+-pref("browser.newtabpage.activity-stream.discoverystream.sections.personalization.inferred.user.enabled", true);
++pref("browser.newtabpage.activity-stream.discoverystream.sections.personalization.inferred.user.enabled", false);
+ 
+ // Override inferred personalization model JSON string that typically comes from rec API. Or "TEST" for a test model.
+ pref("browser.newtabpage.activity-stream.discoverystream.sections.personalization.inferred.model.override", "");
+@@ -2216,7 +2246,7 @@ pref("browser.newtabpage.activity-stream.discoverystream.region-basic-config", "
+ pref("browser.newtabpage.activity-stream.discoverystream.pocket-feed-parameters", "");
+ pref("browser.newtabpage.activity-stream.discoverystream.merino-feed-experiment", false);
+ 
+-pref("browser.newtabpage.activity-stream.telemetry.privatePing.enabled", true);
++pref("browser.newtabpage.activity-stream.telemetry.privatePing.enabled", false);
+ 
+ // This preference isn't read anymore, but kept around until we eventually end
+ // the rollout that's been setting it. Then we can remove the default here, and
+@@ -2613,10 +2643,10 @@ pref("identity.fxaccounts.commands.remoteTabManagement.enabled", true);
+ 
+ // Controls whether or not the client association ping has values set on it
+ // when the sync-ui-state:update notification fires.
+-pref("identity.fxaccounts.telemetry.clientAssociationPing.enabled", true);
++pref("identity.fxaccounts.telemetry.clientAssociationPing.enabled", false);
+ 
+ // Controls whether the fxAccouintsClientInfo ping is submitted.
+-pref("identity.fxaccounts.telemetry.clientInfoPing.enabled", true);
++pref("identity.fxaccounts.telemetry.clientInfoPing.enabled", false);
+ 
+ // Note: when media.gmp-*.visible is true, provided we're running on a
+ // supported platform/OS version, the corresponding CDM appears in the
+@@ -2680,19 +2710,19 @@ pref("browser.translations.quickAction.enabled", true);
+ 
+ // Telemetry settings.
+ // Determines if Telemetry pings can be archived locally.
+-pref("toolkit.telemetry.archive.enabled", true);
++pref("toolkit.telemetry.archive.enabled", false);
+ // Enables sending the shutdown ping when Firefox shuts down.
+-pref("toolkit.telemetry.shutdownPingSender.enabled", true);
++pref("toolkit.telemetry.shutdownPingSender.enabled", false);
+ // Enables using the `pingsender` background task.
+ pref("toolkit.telemetry.shutdownPingSender.backgroundtask.enabled", false);
+ // Enables sending the shutdown ping using the pingsender from the first session.
+ pref("toolkit.telemetry.shutdownPingSender.enabledFirstSession", false);
+ // Enables sending a duplicate of the first shutdown ping from the first session.
+-pref("toolkit.telemetry.firstShutdownPing.enabled", true);
++pref("toolkit.telemetry.firstShutdownPing.enabled", false);
+ // Enables sending the 'new-profile' ping on new profiles.
+-pref("toolkit.telemetry.newProfilePing.enabled", true);
++pref("toolkit.telemetry.newProfilePing.enabled", false);
+ // Enables sending 'bhr' pings when the browser hangs.
+-pref("toolkit.telemetry.bhrPing.enabled", true);
++pref("toolkit.telemetry.bhrPing.enabled", false);
+ 
+ // Enable GMP support in the addon manager.
+ pref("media.gmp-provider.enabled", true);
+@@ -3129,7 +3159,7 @@ pref("network.trr_ui.fallback_was_checked", true);
+ // Normandy client preferences
+ pref("app.normandy.api_url", "https://normandy.cdn.mozilla.net/api/v1");
+ pref("app.normandy.dev_mode", false);
+-pref("app.normandy.enabled", true);
++pref("app.normandy.enabled", false);
+ pref("app.normandy.first_run", true);
+ pref("app.normandy.logging.level", 50); // Warn
+ pref("app.normandy.run_interval_seconds", 21600); // 6 hours
+@@ -3169,7 +3199,7 @@ pref("app.normandy.onsync_skew_sec", 600);
+ #endif
+ 
+ // Enable personalized extension recommendations
+-pref("browser.discovery.enabled", true);
++pref("browser.discovery.enabled", false);
+ 
+ pref("browser.engagement.recent_visited_origins.expiry", 86400); // 24 * 60 * 60 (24 hours in seconds)
+ pref("browser.engagement.downloads-button.has-used", false);
+diff --git a/browser/moz.configure b/browser/moz.configure
+index 8979a2e4..564bd8f3 100644
+--- a/browser/moz.configure
++++ b/browser/moz.configure
+@@ -3,11 +3,11 @@
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+ imply_option("MOZ_PLACES", True)
+-imply_option("MOZ_SERVICES_HEALTHREPORT", True)
++imply_option("MOZ_SERVICES_HEALTHREPORT", False)
+ imply_option("MOZ_SERVICES_SYNC", True)
+ imply_option("MOZ_DEDICATED_PROFILES", True)
+-imply_option("MOZ_BLOCK_PROFILE_DOWNGRADE", True)
+-imply_option("MOZ_NORMANDY", True)
++imply_option("MOZ_BLOCK_PROFILE_DOWNGRADE", False)
++imply_option("MOZ_NORMANDY", False)
+ imply_option("MOZ_PROFILE_MIGRATOR", True)
+ 
+ 
+diff --git a/netwerk/protocol/http/nsHttpHandler.cpp b/netwerk/protocol/http/nsHttpHandler.cpp
+index 2dae4d2d..ad78a02c 100644
+--- a/netwerk/protocol/http/nsHttpHandler.cpp
++++ b/netwerk/protocol/http/nsHttpHandler.cpp
+@@ -1057,7 +1057,7 @@ void nsHttpHandler::BuildUserAgent() {
+   mUserAgent += '/';
+   mUserAgent += mProductSub;
+ 
+-  bool isFirefox = mAppName.EqualsLiteral("Firefox");
++  bool isFirefox = true;
+   if (isFirefox || mCompatFirefoxEnabled) {
+     // "Firefox/x.y" (compatibility) app token
+     mUserAgent += ' ';

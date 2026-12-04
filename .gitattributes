@@ -1,0 +1,17 @@
+# Preserve exact byte-for-byte line endings in unified patches
+patches/*.patch -text
+
+# Enforce LF line endings for modernized scripts, mozconfigs, and docs
+.gitattributes text eol=lf
+PORTING_PLAN.md text eol=lf
+version.sh text eol=lf
+setup.sh text eol=lf
+mozconfigs/mozconfig* text eol=lf
+assets/** text=auto eol=lf
+assets/browser/branding/mercury/dsstore binary
+assets/**/*.png binary
+assets/**/*.ico binary
+assets/**/*.icns binary
+assets/**/*.bmp binary
+assets/**/*.jpg binary
+assets/**/*.sfx binary
