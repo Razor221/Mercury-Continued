@@ -17,27 +17,105 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 350
     env:
-      FX_SRC_DIR_WIN: C:\fx
-      FX_SRC_DIR_MSYS: /c/fx
-      MOZBUILD_STATE_PATH: C:\mozbuild
       MOZILLABUILD: C:\mozilla-build
       DISABLE_PGO: "1"
       MACH_NO_TERMINAL_FOOTER: "1"
       MOZ_NOSPAM: "1"
+      CARGO_INCREMENTAL: "0"
+      CARGO_NET_RETRY: "10"
+      RUSTUP_MAX_RETRIES: "10"
+      PYTHONDONTWRITEBYTECODE: "1"
+      GIT_TERMINAL_PROMPT: "0"
+      SCCACHE_CACHE_SIZE: "5G"
+      SCCACHE_DIRECT: "false"
+      SCCACHE_IDLE_TIMEOUT: "0"
+      SCCACHE_ALLOW_INCREMENTAL: "1"
+      SCCACHE_MAX_FRAME_LENGTH: "500000000"
+      SCCACHE_VERBOSE_STATS: "1"
     steps:
       - name: Prepare Windows runner
         shell: pwsh
         run: |
-          Write-Host "Logical CPUs: $env:NUMBER_OF_PROCESSORS"
+          $dDrive = Get-PSDrive -Name D -ErrorAction SilentlyContinue
+          $workDrive = if ($dDrive -and $dDrive.Free -gt 50GB) { 'D' } else { 'C' }
+          $fxWin = "${workDrive}:\fx"
+          $fxMixed = "${workDrive}:/fx"
+          $fxMsys = "/$($workDrive.ToLower())/fx"
+          $mozbuildWin = "${workDrive}:\mozbuild"
+          $mozbuildMixed = "${workDrive}:/mozbuild"
+          $sccacheWin = "${workDrive}:\sccache"
+          $sccacheMixed = "${workDrive}:/sccache"
+          $sccacheLogWin = "${workDrive}:\sccache-error.log"
+          $sccacheLogMixed = "${workDrive}:/sccache-error.log"
+
+          @(
+            "WORK_DRIVE=$workDrive"
+            "FX_SRC_DIR_WIN=$fxWin"
+            "FX_SRC_DIR_MIXED=$fxMixed"
+            "FX_SRC_DIR_MSYS=$fxMsys"
+            "MOZBUILD_STATE_PATH=$mozbuildWin"
+            "MOZBUILD_CACHE_PATH=$mozbuildMixed"
+            "SCCACHE_DIR=$sccacheWin"
+            "SCCACHE_CACHE_PATH=$sccacheMixed"
+            "SCCACHE_ERROR_LOG=$sccacheLogWin"
+            "SCCACHE_ERROR_LOG_MIXED=$sccacheLogMixed"
+            "GIT_CONFIG_GLOBAL=$env:USERPROFILE\.gitconfig"
+          ) | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          Write-Host "Logical CPUs: $env:NUMBER_OF_PROCESSORS | Build drive: ${workDrive}:"
           Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}
-          New-Item -ItemType Directory -Force -Path $env:FX_SRC_DIR_WIN, $env:MOZBUILD_STATE_PATH | Out-Null
-          Add-MpPreference -ExclusionPath $env:FX_SRC_DIR_WIN, $env:MOZBUILD_STATE_PATH, $env:MOZILLABUILD, $env:GITHUB_WORKSPACE, $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $fxWin, $mozbuildWin, $sccacheWin | Out-Null
+
+          Add-MpPreference -ExclusionPath $fxWin, $mozbuildWin, $sccacheWin, $env:MOZILLABUILD, $env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:RUNNER_TOOL_CACHE, $env:TEMP, $env:TMP, "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup" -ErrorAction SilentlyContinue
+          Add-MpPreference -ExclusionProcess 'clang-cl.exe', 'clang.exe', 'clang++.exe', 'lld-link.exe', 'llvm-lib.exe', 'llvm-ml.exe', 'rustc.exe', 'cargo.exe', 'rustdoc.exe', 'sccache.exe', 'mozmake.exe', 'nsinstall.exe', 'shmsdos.exe', 'python.exe', 'python3.exe', 'git.exe', 'git-remote-https.exe', 'bash.exe', 'sh.exe', 'node.exe', 'nasm.exe', 'cbindgen.exe', 'widl.exe', 'makensis.exe', '7z.exe', '7zz.exe', 'upx.exe' -ErrorAction SilentlyContinue
           Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+
+          $env:GIT_CONFIG_GLOBAL = "$env:USERPROFILE\.gitconfig"
           git config --global core.longpaths true
           git config --global core.autocrlf false
+          git config --global core.fscache true
+          git config --global core.preloadindex true
+          git config --global core.untrackedCache true
+          git config --global feature.manyFiles true
+          git config --global checkout.workers 0
+          git config --global index.threads 0
+          git config --global pack.threads 0
+          git config --global http.version HTTP/2
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: "v0.20.1"
+          disable_annotations: "true"
+
+      - name: Restore sccache compiler cache
+        id: cache-sccache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.SCCACHE_CACHE_PATH }}
+          key: sccache-win64-avx2-${{ env.WORK_DRIVE }}-${{ hashFiles('version.sh', 'mozconfigs/mozconfig-win-avx2') }}-${{ github.run_id }}
+          restore-keys: |
+            sccache-win64-avx2-${{ env.WORK_DRIVE }}-${{ hashFiles('version.sh', 'mozconfigs/mozconfig-win-avx2') }}-
+            sccache-win64-avx2-${{ env.WORK_DRIVE }}-
+
+      - name: Restore bootstrapped Mozilla toolchains
+        id: cache-mozbuild
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.MOZBUILD_CACHE_PATH }}
+            !${{ env.MOZBUILD_CACHE_PATH }}/toolchains
+            !${{ env.MOZBUILD_CACHE_PATH }}/srcdirs
+            !${{ env.MOZBUILD_CACHE_PATH }}/cache
+          key: mozbuild-win64-${{ env.WORK_DRIVE }}-${{ hashFiles('version.sh') }}
+          restore-keys: |
+            mozbuild-win64-${{ env.WORK_DRIVE }}-
 
       - name: Update Rust toolchain (x86_64-pc-windows-msvc)
         shell: pwsh
@@ -54,18 +132,10 @@ jobs:
       - name: Install MozillaBuild
         shell: pwsh
         run: |
-          $ProgressPreference = 'SilentlyContinue'
           $installer = Join-Path $env:RUNNER_TEMP 'MozillaBuildSetup-Latest.exe'
           $url = 'https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe'
-          for ($attempt = 1; $attempt -le 3; $attempt++) {
-            try {
-              Invoke-WebRequest -Uri $url -OutFile $installer
-              break
-            } catch {
-              if ($attempt -eq 3) { throw }
-              Start-Sleep -Seconds 15
-            }
-          }
+          & curl.exe -fsSL --retry 3 --retry-delay 5 --retry-all-errors -o $installer $url
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sig = Get-AuthenticodeSignature $installer
           Write-Host "MozillaBuild signature: $($sig.Status) ($($sig.SignerCertificate.Subject))"
           if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla Corporation') {
@@ -95,6 +165,12 @@ jobs:
           & "$env:MOZILLABUILD\msys2\usr\bin\bash.exe" --login -eo pipefail -c $cmd
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+          $sccacheExe = (Get-Command sccache.exe -ErrorAction Stop).Source -replace '\\', '/'
+          $mozconfigPath = Join-Path $env:FX_SRC_DIR_WIN 'mozconfig'
+          $ciAddon = "`n# CI compiler cache and non-IDE build backends (added by release workflow)`nac_add_options `"--with-ccache=$sccacheExe`"`nac_add_options --build-backends=-VisualStudio,-Clangd`n"
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          [System.IO.File]::AppendAllText($mozconfigPath, $ciAddon, $utf8NoBom)
+
       - name: Configure and bootstrap Mozilla toolchains
         shell: pwsh
         env:
@@ -104,6 +180,18 @@ jobs:
           $cmd = "export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:`$PATH && cd '$env:FX_SRC_DIR_MSYS' && ./mach --no-interactive configure </dev/null"
           & "$env:MOZILLABUILD\msys2\usr\bin\bash.exe" --login -eo pipefail -c $cmd
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item -LiteralPath "$env:MOZBUILD_STATE_PATH\toolchains" -Recurse -Force -ErrorAction SilentlyContinue
+
+      - name: Save bootstrapped Mozilla toolchains
+        if: success() && steps.cache-mozbuild.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ env.MOZBUILD_CACHE_PATH }}
+            !${{ env.MOZBUILD_CACHE_PATH }}/toolchains
+            !${{ env.MOZBUILD_CACHE_PATH }}/srcdirs
+            !${{ env.MOZBUILD_CACHE_PATH }}/cache
+          key: ${{ steps.cache-mozbuild.outputs.cache-primary-key }}
 
       - name: Build Mercury (Windows x64 AVX2)
         shell: pwsh
@@ -111,6 +199,7 @@ jobs:
           MSYS2_PATH_TYPE: inherit
           CHERE_INVOKING: "1"
         run: |
+          "SCCACHE_BUILD_RAN=1" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           $cmd = "export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:`$PATH && cd '$env:FX_SRC_DIR_MSYS' && ./mach --no-interactive build </dev/null"
           & "$env:MOZILLABUILD\msys2\usr\bin\bash.exe" --login -eo pipefail -c $cmd
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -174,13 +263,41 @@ jobs:
           gh release upload $env:RELEASE_TAG $assetPath --clobber
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Stop sccache server and record stats
+        if: ${{ !cancelled() && env.SCCACHE_BUILD_RAN == '1' }}
+        shell: pwsh
+        run: |
+          if (Get-Command sccache.exe -ErrorAction SilentlyContinue) {
+            $stats = & sccache.exe --show-stats 2>&1 | Out-String
+            Write-Host $stats
+            @(
+              "<details>"
+              "<summary>sccache compiler cache stats</summary>"
+              ""
+              '```text'
+              $stats.TrimEnd()
+              '```'
+              "</details>"
+            ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+            & sccache.exe --stop-server *> $null
+            $global:LASTEXITCODE = 0
+          }
+
+      - name: Save sccache compiler cache
+        if: ${{ !cancelled() && env.SCCACHE_BUILD_RAN == '1' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.SCCACHE_CACHE_PATH }}
+          key: ${{ steps.cache-sccache.outputs.cache-primary-key }}
+
       - name: Upload build logs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: win64-avx2-build-logs-${{ github.run_id }}
           path: |
-            C:/fx/obj-*/config.log
-            C:/fx/obj-*/.mozbuild/logs/**
+            ${{ env.FX_SRC_DIR_MIXED }}/obj-*/config.log
+            ${{ env.FX_SRC_DIR_MIXED }}/obj-*/.mozbuild/logs/**
+            ${{ env.SCCACHE_ERROR_LOG_MIXED }}
           if-no-files-found: ignore
           retention-days: 7
