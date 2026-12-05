@@ -66,7 +66,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $fxWin, $mozbuildWin, $sccacheWin | Out-Null
 
           Add-MpPreference -ExclusionPath $fxWin, $mozbuildWin, $sccacheWin, $env:MOZILLABUILD, $env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:RUNNER_TOOL_CACHE, $env:TEMP, $env:TMP, "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup" -ErrorAction SilentlyContinue
-          Add-MpPreference -ExclusionProcess 'clang-cl.exe', 'clang.exe', 'clang++.exe', 'lld-link.exe', 'llvm-lib.exe', 'llvm-ml.exe', 'rustc.exe', 'cargo.exe', 'rustdoc.exe', 'sccache.exe', 'mozmake.exe', 'nsinstall.exe', 'shmsdos.exe', 'python.exe', 'python3.exe', 'git.exe', 'git-remote-https.exe', 'bash.exe', 'sh.exe', 'node.exe', 'nasm.exe', 'cbindgen.exe', 'widl.exe', 'makensis.exe', '7z.exe', '7zz.exe', 'upx.exe' -ErrorAction SilentlyContinue
+          Add-MpPreference -ExclusionProcess 'clang-cl.exe', 'clang.exe', 'clang++.exe', 'lld-link.exe', 'llvm-lib.exe', 'llvm-ml.exe', 'rustc.exe', 'cargo.exe', 'rustdoc.exe', 'sccache.exe', 'mozmake.exe', 'nsinstall.exe', 'shmsdos.exe', 'python.exe', 'python3.exe', 'git.exe', 'git-remote-https.exe', 'bash.exe', 'sh.exe', 'node.exe', 'nasm.exe', 'cbindgen.exe', 'widl.exe', 'makensis.exe', 'msiexec.exe', 'curl.exe', '7z.exe', '7zz.exe', 'upx.exe' -ErrorAction SilentlyContinue
           Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
 
           git config --global core.longpaths true
@@ -151,6 +151,7 @@ jobs:
           Remove-Item $installer -Force -ErrorAction SilentlyContinue
 
       - name: Fetch Firefox source and apply Mercury patches (win-avx2)
+        timeout-minutes: 25
         shell: pwsh
         env:
           MSYS2_PATH_TYPE: inherit
@@ -170,15 +171,180 @@ jobs:
           $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
           [System.IO.File]::AppendAllText($mozconfigPath, $ciAddon, $utf8NoBom)
 
+          @'
+          import os, pathlib, sys
+
+          vs_py = pathlib.Path(os.environ['FX_SRC_DIR_WIN']) / 'third_party/python/vsdownload/vsdownload.py'
+          if not vs_py.is_file():
+              print(f'vsdownload.py not found at {vs_py}; skipping download hardener')
+              sys.exit(0)
+
+          text = vs_py.read_text(encoding='utf-8')
+          old_block = """def downloadPackages(selected, cache, allowHashMismatch = False):
+              pool = multiprocessing.Pool(5)
+              tasks = []
+              makedirs(cache)
+              for p in selected:
+                  if not "payloads" in p:
+                      continue
+                  dir = os.path.join(cache, getPackageKey(p))
+                  makedirs(dir)
+                  for payload in p["payloads"]:
+                      name = getPayloadName(payload)
+                      destname = os.path.join(dir, name)
+                      fileid = os.path.join(getPackageKey(p), name)
+                      args = (payload, destname, fileid, allowHashMismatch)
+                      tasks.append(pool.apply_async(_downloadPayload, args))
+
+              downloaded = sum(task.get() for task in tasks)
+              pool.close()
+              print("Downloaded %s in total" % (formatSize(downloaded)))
+
+          def _downloadPayload(payload, destname, fileid, allowHashMismatch):
+              attempts = 5
+              for attempt in range(attempts):
+                  try:
+                      if os.access(destname, os.F_OK):
+                          if "sha256" in payload:
+                              if sha256File(destname).lower() != payload["sha256"].lower():
+                                  print("Incorrect existing file %s, removing" % (fileid), flush=True)
+                                  os.remove(destname)
+                              else:
+                                  print("Using existing file %s" % (fileid), flush=True)
+                                  return 0
+                          else:
+                              return 0
+                      size = 0
+                      if "size" in payload:
+                          size = payload["size"]
+                      print("Downloading %s (%s)" % (fileid, formatSize(size)), flush=True)
+                      urllib.request.urlretrieve(payload["url"], destname)
+                      if "sha256" in payload:
+                          if sha256File(destname).lower() != payload["sha256"].lower():
+                              if allowHashMismatch:
+                                  print("WARNING: Incorrect hash for downloaded file %s" % (fileid), flush=True)
+                              else:
+                                  raise Exception("Incorrect hash for downloaded file %s, aborting" % fileid)
+                      return size
+                  except Exception as e:
+                      if attempt == attempts - 1:
+                          raise
+                      print("%s: %s" % (type(e).__name__, e), flush=True)"""
+
+          new_block = """def downloadPackages(selected, cache, allowHashMismatch = False):
+              tasks = []
+              makedirs(cache)
+              with multiprocessing.pool.ThreadPool(4) as pool:
+                  for p in selected:
+                      if not "payloads" in p:
+                          continue
+                      dir = os.path.join(cache, getPackageKey(p))
+                      makedirs(dir)
+                      for payload in p["payloads"]:
+                          name = getPayloadName(payload)
+                          destname = os.path.join(dir, name)
+                          fileid = os.path.join(getPackageKey(p), name)
+                          args = (payload, destname, fileid, allowHashMismatch)
+                          tasks.append(pool.apply_async(_downloadPayload, args))
+
+                  downloaded = sum(task.get() for task in tasks)
+              print("Downloaded %s in total" % (formatSize(downloaded)))
+
+          def _downloadPayload(payload, destname, fileid, allowHashMismatch):
+              import time
+              curl_exe = shutil.which("curl.exe")
+              if not curl_exe:
+                  candidate = os.path.join(os.environ.get("SystemRoot", "C:/Windows"), "System32", "curl.exe")
+                  if os.path.isfile(candidate):
+                      curl_exe = candidate
+              partname = destname + ".part"
+              attempts = 6
+              for attempt in range(attempts):
+                  try:
+                      if os.access(destname, os.F_OK):
+                          if "sha256" in payload:
+                              if sha256File(destname).lower() != payload["sha256"].lower():
+                                  print("Incorrect existing file %s, removing" % (fileid), flush=True)
+                                  os.remove(destname)
+                              else:
+                                  print("Using existing file %s" % (fileid), flush=True)
+                                  return 0
+                          else:
+                              return 0
+                      size = 0
+                      if "size" in payload:
+                          size = payload["size"]
+                      print("Downloading %s (%s)" % (fileid, formatSize(size)), flush=True)
+                      if os.path.exists(partname):
+                          os.remove(partname)
+                      if curl_exe:
+                          res = subprocess.run(
+                              [
+                                  curl_exe, "-fsSL",
+                                  "--connect-timeout", "30",
+                                  "--max-time", "300",
+                                  "--retry", "5",
+                                  "--retry-delay", "2",
+                                  "--retry-all-errors",
+                                  "-o", partname,
+                                  payload["url"],
+                              ],
+                              capture_output=True,
+                              text=True,
+                          )
+                          if res.returncode != 0:
+                              err = (res.stderr or "").strip().splitlines()[-1:] or [f"curl exited with {res.returncode}"]
+                              raise RuntimeError(err[0])
+                      else:
+                          socket.setdefaulttimeout(120)
+                          urllib.request.urlretrieve(payload["url"], partname)
+                      if "sha256" in payload:
+                          if sha256File(partname).lower() != payload["sha256"].lower():
+                              if allowHashMismatch:
+                                  print("WARNING: Incorrect hash for downloaded file %s" % (fileid), flush=True)
+                              else:
+                                  raise RuntimeError("Incorrect hash for downloaded file %s, aborting" % fileid)
+                      os.replace(partname, destname)
+                      return size
+                  except Exception as e:
+                      for fpath in (partname, destname):
+                          if os.path.exists(fpath):
+                              try:
+                                  os.remove(fpath)
+                              except OSError:
+                                  pass
+                      if attempt == attempts - 1:
+                          raise RuntimeError(f"{fileid}: {type(e).__name__}: {e}") from None
+                      delay = min(2 ** attempt, 15)
+                      print("%s: %s (retrying in %ds)" % (type(e).__name__, e, delay), flush=True)
+                      time.sleep(delay)"""
+
+          if old_block not in text:
+              print('vsdownload.py upstream structure changed; skipping CI download patch')
+              sys.exit(0)
+
+          patched = text.replace(old_block, new_block, 1)
+          compile(patched, str(vs_py), 'exec')
+          vs_py.write_text(patched, encoding='utf-8', newline='\n')
+          print(f'Patched {vs_py} with ThreadPool + curl.exe download retries')
+          '@ | & "$env:MOZILLABUILD\python3\python3.exe" -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Configure and bootstrap Mozilla toolchains
+        timeout-minutes: 35
         shell: pwsh
         env:
           MSYS2_PATH_TYPE: inherit
           CHERE_INVOKING: "1"
         run: |
           $cmd = "export PATH=/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:/c/mozilla-build/bin:`$PATH && cd '$env:FX_SRC_DIR_MSYS' && ./mach --no-interactive configure </dev/null"
-          & "$env:MOZILLABUILD\msys2\usr\bin\bash.exe" --login -eo pipefail -c $cmd
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          for ($attempt = 1; $attempt -le 2; $attempt++) {
+            & "$env:MOZILLABUILD\msys2\usr\bin\bash.exe" --login -eo pipefail -c $cmd
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($attempt -eq 2) { exit $LASTEXITCODE }
+            Write-Warning "mach configure failed on attempt $attempt (exit $LASTEXITCODE); retrying in 15s..."
+            Start-Sleep -Seconds 15
+          }
           Remove-Item -LiteralPath "$env:MOZBUILD_STATE_PATH\toolchains" -Recurse -Force -ErrorAction SilentlyContinue
 
       - name: Save bootstrapped Mozilla toolchains
@@ -204,6 +370,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package Windows NSIS installer
+        timeout-minutes: 25
         shell: pwsh
         env:
           MSYS2_PATH_TYPE: inherit
